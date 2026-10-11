@@ -745,31 +745,39 @@ export class Storage {
     }
 
     return this.withDatabase(async (db) => {
-      const txRead = db.transaction(tables, 'readonly');
-      const existingMap = new Map<string, StoredRecord>();
+      const tx = db.transaction([...tables, META_STORE], 'readwrite');
+      const existingMap = new Map<
+        string,
+        StoredRecord | { timestamp: number; clientId?: string; deleted: true }
+      >();
 
       for (const item of records) {
         const key = `${item.table}:${item.id}`;
-        const store = txRead.objectStore(item.table);
-        const req = store.get(item.id);
-        const existing = (await promisifyRequest(req)) as
-          | StoredRecord
-          | undefined;
-        if (existing) {
-          existingMap.set(key, existing);
+        if (!existingMap.has(key)) {
+          const store = tx.objectStore(item.table);
+          const req = store.get(item.id);
+          const existing = (await promisifyRequest(req)) as
+            | StoredRecord
+            | undefined;
+          if (existing) {
+            existingMap.set(key, existing);
+          }
         }
       }
-      await promisifyTransaction(txRead);
 
-      const txWrite = db.transaction([...tables, META_STORE], 'readwrite');
       for (const item of records) {
         const key = `${item.table}:${item.id}`;
         const existing = existingMap.get(key);
-        const store = txWrite.objectStore(item.table);
+        const store = tx.objectStore(item.table);
 
         if (!existing || shouldOverwrite(item, existing)) {
           if (item.deleted) {
             store.delete(item.id);
+            existingMap.set(key, {
+              timestamp: item.timestamp,
+              clientId: item.clientId,
+              deleted: true,
+            });
           } else {
             const record: StoredRecord = {
               id: item.id,
@@ -780,13 +788,16 @@ export class Storage {
               userName: item.userName,
             };
             store.put(record);
+            existingMap.set(key, record);
           }
         }
       }
-      const metaStore = txWrite.objectStore(META_STORE);
-      metaStore.put({ key: 'lastSyncSeq', value: seq });
-      metaStore.put({ key: 'lastSyncTimestamp', value: Date.now() });
-      await promisifyTransaction(txWrite);
+      const metaStore = tx.objectStore(META_STORE);
+      if (seq !== undefined) {
+        metaStore.put({ key: 'lastSyncSeq', value: seq });
+        metaStore.put({ key: 'lastSyncTimestamp', value: Date.now() });
+      }
+      await promisifyTransaction(tx);
     });
   }
 

@@ -21,11 +21,18 @@ export async function waitForCondition(
   intervalMs = 5,
 ): Promise<void> {
   const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
+  let currentInterval = intervalMs;
+  while (true) {
     if (await predicate()) {
       return;
     }
-    await delay(intervalMs);
+    if (Date.now() - start >= timeoutMs) {
+      break;
+    }
+    await delay(currentInterval);
+    if (currentInterval < 50) {
+      currentInterval = Math.min(50, Math.round(currentInterval * 1.5));
+    }
   }
   throw new Error(`waitForCondition timed out after ${timeoutMs}ms`);
 }

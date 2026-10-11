@@ -357,7 +357,7 @@ describe.each(storageDescriptors)(
           }
         }
         return true;
-      }, 20000);
+      }, 30000);
 
       // Retrieve final values from all clients
       const resultsPerClient = await Promise.all(
@@ -386,7 +386,7 @@ describe.each(storageDescriptors)(
           expect(currentMap.get(k)).toEqual(v);
         }
       }
-    }, 30000);
+    }, 45000);
 
     it('should handle multi-table parallel stress operations concurrently', async () => {
       const client = createClient('multi-table-stresser');

@@ -398,6 +398,15 @@ export class Table<T = unknown> {
       );
       mutations.push(mutation);
       events.push(event);
+      existingMap.set(entry.id, {
+        id: entry.id,
+        data: (entry.data ?? null) as T,
+        timestamp: mutation.change.timestamp,
+        version: mutation.change.version ?? 1,
+        clientId: mutation.change.clientId,
+        deleted: op === OperationType.Delete,
+        userName: mutation.change.userName,
+      });
     }
 
     return { mutations, events };

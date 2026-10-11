@@ -4,7 +4,7 @@ import { DataMode, SyncStatus, TetherClient } from '../../src/client/index.js';
 import { startServer, TetherServer } from '../../src/server/server.js';
 import { User } from '../../src/server/storage/user.js';
 import { Permission } from '../../src/shared/types.js';
-import { waitForCondition } from '../helpers.js';
+import { delay, waitForCondition } from '../helpers.js';
 import {
   type StorageContext,
   storageDescriptors,
@@ -180,10 +180,10 @@ describe.each(storageDescriptors)(
       });
 
       // Allow background debounce/push cycles
-      await new Promise((r) => setTimeout(r, 100));
+      await delay(100);
 
       // No client errors or disconnected status
-      expect(clientErrors).toHaveLength(0);
+      expect(clientErrors).toEqual([]);
       expect(guest.syncStatus).toBe(SyncStatus.Connected);
 
       // Register and login with the guest data
